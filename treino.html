@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Treino do Gabriel</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #121212;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            text-align: center;
+            transition: background-color 0.5s ease;
+        }
+        .container {
+            width: 90%;
+            max-width: 400px;
+        }
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 5px;
+        }
+        h2 {
+            font-size: 1.2rem;
+            color: #aaaaaa;
+            margin-top: 0;
+            margin-bottom: 30px;
+        }
+        .timer {
+            font-size: 6rem;
+            font-weight: bold;
+            margin: 20px 0;
+            font-variant-numeric: tabular-nums;
+        }
+        .btn {
+            background-color: #ffffff;
+            color: #121212;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            width: 100%;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+        }
+        .btn:active {
+            opacity: 0.8;
+        }
+        .btn-reset {
+            background-color: transparent;
+            color: #ffffff;
+            border: 2px solid #ffffff;
+        }
+        /* Cores de status */
+        .bg-work { background-color: #d32f2f; } /* Vermelho para exercício */
+        .bg-rest { background-color: #1976d2; } /* Azul para descanso */
+        .bg-done { background-color: #388e3c; } /* Verde para finalizado */
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2 id="series-display">Série 1 de 3</h2>
+        <h1 id="exercise-name">Pronto para começar?</h1>
+        <div class="timer" id="time-display">00:00</div>
+        
+        <button class="btn" id="btn-start">Iniciar Treino</button>
+        <button class="btn btn-reset" id="btn-reset" style="display: none;">Reiniciar</button>
+    </div>
+
+    <script>
+        // Definição da rotina do Gabriel
+        const routineTemplate = [
+            { name: "Boxe Livre", time: 3 * 60, type: "work" },
+            { name: "Descanso", time: 15, type: "rest" },
+            { name: "Polichinelo", time: 2 * 60, type: "work" },
+            { name: "Descanso", time: 30, type: "rest" },
+            { name: "Bike", time: 7 * 60, type: "work" },
+            { name: "Descanso", time: 15, type: "rest" },
+            { name: "Boxe Livre", time: 2 * 60, type: "work" },
+            { name: "Descanso", time: 30, type: "rest" }
+        ];
+
+        const totalSeries = 3;
+        let workoutPlan = [];
+        
+        // Monta o plano completo multiplicando pelas séries
+        for (let i = 1; i <= totalSeries; i++) {
+            routineTemplate.forEach(step => {
+                workoutPlan.push({ ...step, serie: i });
+            });
+        }
+
+        let currentStepIndex = 0;
+        let timeLeft = 0;
+        let timerInterval = null;
+        let isRunning = false;
+
+        const timeDisplay = document.getElementById('time-display');
+        const exerciseName = document.getElementById('exercise-name');
+        const seriesDisplay = document.getElementById('series-display');
+        const btnStart = document.getElementById('btn-start');
+        const btnReset = document.getElementById('btn-reset');
+
+        // Função para gerar sons de apito
+        function playBeep(type) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContext) return;
+            const ctx = new AudioContext();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            
+            if (type === 'work') {
+                osc.frequency.value = 800; // Som agudo
+                osc.type = "sine";
+            } else if (type === 'rest') {
+                osc.frequency.value = 400; // Som grave
+                osc.type = "square";
+            } else if (type === 'done') {
+                osc.frequency.value = 1200; // Som de fim
+                osc.type = "sine";
+            }
+
+            osc.start(ctx.currentTime);
+            osc.stop(ctx.currentTime + 0.5); // Apito dura meio segundo
+        }
+
+        function updateDisplay() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            timeDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        function updateUIForCurrentStep() {
+            if (currentStepIndex >= workoutPlan.length) {
+                // Treino finalizado
+                document.body.className = "bg-done";
+                exerciseName.textContent = "Treino Finalizado! Parabéns!";
+                seriesDisplay.textContent = "";
+                timeDisplay.textContent = "00:00";
+                btnStart.style.display = "none";
+                btnReset.style.display = "block";
+                playBeep('done');
+                setTimeout(() => playBeep('done'), 600);
+                setTimeout(() => playBeep('done'), 1200);
+                return;
+            }
+
+            const step = workoutPlan[currentStepIndex];
+            timeLeft = step.time;
+            exerciseName.textContent = step.name;
+            seriesDisplay.textContent = `Série ${step.serie} de ${totalSeries}`;
+            
+            // Muda a cor de fundo e toca o apito
+            if (step.type === "work") {
+                document.body.className = "bg-work";
+                playBeep('work');
+            } else {
+                document.body.className = "bg-rest";
+                playBeep('rest');
+            }
+            
+            updateDisplay();
+        }
+
+        function timerTick() {
+            if (timeLeft > 0) {
+                timeLeft--;
+                updateDisplay();
+            } else {
+                // Passa para o próximo exercício
+                currentStepIndex++;
+                updateUIForCurrentStep();
+            }
+        }
+
+        function toggleTimer() {
+            if (currentStepIndex >= workoutPlan.length) return;
+
+            if (isRunning) {
+                clearInterval(timerInterval);
+                btnStart.textContent = "Retomar";
+                isRunning = false;
+            } else {
+                // Se for a primeira vez clicando no play
+                if (currentStepIndex === 0 && timeLeft === 0) {
+                    updateUIForCurrentStep();
+                }
+                
+                timerInterval = setInterval(timerTick, 1000);
+                btnStart.textContent = "Pausar";
+                btnReset.style.display = "block";
+                isRunning = true;
+                
+                // Necessário para iniciar o contexto de áudio nos navegadores
+                playBeep('work'); // Dá um toque inicial silencioso ou o primeiro toque
+            }
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            currentStepIndex = 0;
+            timeLeft = 0;
+            
+            document.body.className = "";
+            exerciseName.textContent = "Pronto para começar?";
+            seriesDisplay.textContent = "Série 1 de 3";
+            timeDisplay.textContent = "00:00";
+            
+            btnStart.textContent = "Iniciar Treino";
+            btnStart.style.display = "block";
+            btnReset.style.display = "none";
+        }
+
+        btnStart.addEventListener('click', toggleTimer);
+        btnReset.addEventListener('click', resetTimer);
+
+    </script>
+</body>
+</html>
